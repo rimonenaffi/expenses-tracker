@@ -1,4 +1,4 @@
-# Never serve the secrets file
-<Files "config.php">
+# Never serve the secrets file or the cron script
+<FilesMatch "^(config|cron)\.php$">
     Require all denied
-</Files>
+</FilesMatch>
