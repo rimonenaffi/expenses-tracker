@@ -1,0 +1,4 @@
+# Never serve the secrets file
+<Files "config.php">
+    Require all denied
+</Files>
