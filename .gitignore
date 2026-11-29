@@ -11,3 +11,5 @@ data/income.json
 data/balance.json
 data/settings.json
 data/subscriptions.json
+data/telegram_pending.json
+data/telegram_last_chat.json

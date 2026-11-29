@@ -938,3 +938,31 @@ td.amount {
     color: var(--primary-color);
     background: var(--surface-hover);
 }
+
+/* Telegram bot connection */
+.bot-connect {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+}
+
+.bot-connect h3 {
+    font-size: 1rem;
+    margin-bottom: 6px;
+}
+
+.bot-status {
+    font-size: 0.9rem;
+    color: var(--muted);
+    margin: 10px 0 4px;
+}
+
+.bot-status i {
+    font-size: 0.6rem;
+    vertical-align: middle;
+    margin-inline-end: 6px;
+}
+
+.bot-status.on {
+    color: var(--success-color);
+}

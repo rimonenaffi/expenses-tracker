@@ -1,6 +1,7 @@
 <?php
 require __DIR__ . '/includes/bootstrap.php';
 require __DIR__ . '/includes/reports.php';
+require __DIR__ . '/includes/bot.php';
 requireLogin();
 
 // Turns posted form fields into setting values. Empty secrets keep the saved value.
@@ -113,8 +114,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             echo json_encode($error ? ['success' => false, 'message' => $error] : ['success' => true, 'message' => t('test_sent')]);
             break;
 
+        case 'connect_bot':
+            saveSettings($changes);
+            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' ? 'https' : 'http';
+            $path = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/');
+            $error = connectTelegramWebhook($testConfig, "$scheme://{$_SERVER['HTTP_HOST']}$path/telegram_webhook.php");
+            echo json_encode($error ? ['success' => false, 'message' => $error] : ['success' => true, 'message' => t('bot_connected')]);
+            break;
+
+        case 'disconnect_bot':
+            $result = telegramApi($testConfig['telegram_bot_token'], 'deleteWebhook');
+            saveSettings(['telegram_webhook_url' => '']);
+            echo json_encode(($result['ok'] ?? false)
+                ? ['success' => true, 'message' => t('bot_disconnected')]
+                : ['success' => false, 'message' => 'Telegram: ' . ($result['description'] ?? 'no response')]);
+            break;
+
         case 'find_chat_id':
             $updates = telegramApi($testConfig['telegram_bot_token'], 'getUpdates');
+            // While the bot is connected Telegram refuses getUpdates; use the last chat the webhook saw
+            $lastChat = readJson(BOT_LAST_CHAT_FILE, null);
+            if (!($updates['ok'] ?? false) && $lastChat) {
+                echo json_encode(['success' => true, 'chat_id' => $lastChat['id'], 'name' => $lastChat['name']]);
+                break;
+            }
             if (!($updates['ok'] ?? false)) {
                 echo json_encode(['success' => false, 'message' => 'Telegram: ' . ($updates['description'] ?? 'check the bot token')]);
                 break;
@@ -152,7 +175,7 @@ $checked = fn($key) => !empty($config[$key]) ? 'checked' : '';
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <?php include __DIR__ . '/includes/theme-head.php'; ?>
     <?php include __DIR__ . '/includes/pwa-head.php'; ?>
-    <link rel="stylesheet" href="assets/css/style.css?v=7">
+    <link rel="stylesheet" href="assets/css/style.css?v=8">
 </head>
 <body>
     <div class="container">
@@ -250,9 +273,24 @@ $checked = fn($key) => !empty($config[$key]) ? 'checked' : '';
                 <label class="check-row"><input type="checkbox" name="telegram_daily_enabled" value="1" <?= $checked('telegram_daily_enabled') ?>> <?= e(t('daily_tg_on')) ?></label>
                 <label class="check-row"><input type="checkbox" name="telegram_monthly_enabled" value="1" <?= $checked('telegram_monthly_enabled') ?>> <?= e(t('monthly_tg_on')) ?></label>
 
+
                 <div class="settings-actions">
                     <button type="submit" class="btn-submit"><i class="fas fa-save"></i> <?= e(t('save_settings')) ?></button>
                     <button type="button" class="btn-ghost" data-test="test_telegram"><i class="fas fa-paper-plane"></i> <?= e(t('send_test')) ?></button>
+                </div>
+
+                <div class="bot-connect">
+                    <h3><i class="fas fa-robot"></i> <?= e(t('bot_add_title')) ?></h3>
+                    <p class="hint"><?= e(t('bot_add_hint')) ?></p>
+                    <p class="bot-status <?= $config['telegram_webhook_url'] ? 'on' : '' ?>" id="botStatus">
+                        <i class="fas fa-circle"></i> <?= e(t($config['telegram_webhook_url'] ? 'bot_status_on' : 'bot_status_off')) ?>
+                    </p>
+                    <div class="settings-actions">
+                        <button type="button" class="btn-ghost" data-bot="connect_bot"><i class="fas fa-plug"></i> <?= e(t($config['telegram_webhook_url'] ? 'bot_reconnect' : 'bot_connect')) ?></button>
+                        <?php if ($config['telegram_webhook_url']): ?>
+                            <button type="button" class="btn-ghost" data-bot="disconnect_bot"><i class="fas fa-plug-circle-xmark"></i> <?= e(t('bot_disconnect')) ?></button>
+                        <?php endif; ?>
+                    </div>
                 </div>
             </form>
 
@@ -366,6 +404,15 @@ $checked = fn($key) => !empty($config[$key]) ? 'checked' : '';
                     withSpinner(testButton, post(form, testButton.dataset.test).then(res => toast(res.message, !res.success)));
                 });
             }
+        });
+
+        document.querySelectorAll('[data-bot]').forEach(button => {
+            button.addEventListener('click', () => {
+                withSpinner(button, post(button.closest('form'), button.dataset.bot).then(res => {
+                    toast(res.message, !res.success);
+                    if (res.success) setTimeout(() => location.reload(), 1200);
+                }));
+            });
         });
 
         document.getElementById('findChatId').addEventListener('click', function () {
