@@ -312,7 +312,7 @@ function sendTelegram(array $config, $text, $chatId = null) {
     return null;
 }
 
-function telegramApi($token, $method, array $params = []) {
+function telegramApi($token, $method, array $params = [], $timeout = 20) {
     $url = "https://api.telegram.org/bot$token/$method";
 
     // Hostinger disables allow_url_fopen, so prefer cURL
@@ -322,7 +322,7 @@ function telegramApi($token, $method, array $params = []) {
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => http_build_query($params),
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 20,
+            CURLOPT_TIMEOUT => $timeout,
         ]);
         $body = curl_exec($ch);
         curl_close($ch);
@@ -333,7 +333,7 @@ function telegramApi($token, $method, array $params = []) {
         'method' => 'POST',
         'header' => 'Content-Type: application/x-www-form-urlencoded',
         'content' => http_build_query($params),
-        'timeout' => 20,
+        'timeout' => $timeout,
         'ignore_errors' => true,
     ]]);
     $body = @file_get_contents($url, false, $context);

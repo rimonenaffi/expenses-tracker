@@ -200,8 +200,8 @@ return [
 
     // Adding transactions from Telegram
     'bot_add_title'    => 'Add transactions from Telegram',
-    'bot_add_hint'     => 'Connect the bot so you can send messages like "150 lunch @ KFC" or "+5000 salary" and they are saved here. Only your chat id above can use it.',
-    'bot_status_on'    => 'Connected — the bot is listening for your messages',
+    'bot_add_hint'     => 'Connect the bot so you can send messages like "150 lunch @ KFC" or "+5000 salary" and they are saved here. Only your chat id above can use it. Needs the cron job to run every minute (* * * * *).',
+    'bot_status_on'    => 'Connected — replies come from the every-minute cron job',
     'bot_status_off'   => 'Not connected',
     'bot_connect'      => 'Connect bot',
     'bot_reconnect'    => 'Reconnect',

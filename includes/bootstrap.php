@@ -28,8 +28,7 @@ $settingDefaults = [
     'telegram_chat_id' => $config['telegram_chat_id'] ?? '',
     'telegram_daily_enabled' => true,
     'telegram_monthly_enabled' => true,
-    'telegram_webhook_secret' => '',   // set by "Connect bot" on the Settings page
-    'telegram_webhook_url' => '',
+    'telegram_bot_enabled' => false,   // read your messages to the bot (Settings → Connect bot)
     'report_hour' => 9,
     'timezone' => $config['timezone'] ?? 'Africa/Cairo',
     'users' => $config['users'] ?? [],   // username => password hash

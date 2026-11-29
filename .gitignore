@@ -13,3 +13,5 @@ data/settings.json
 data/subscriptions.json
 data/telegram_pending.json
 data/telegram_last_chat.json
+data/telegram_poll.json
+data/telegram_poll.lock

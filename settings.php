@@ -116,25 +116,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         case 'connect_bot':
             saveSettings($changes);
-            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https' ? 'https' : 'http';
-            $path = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/');
-            $error = connectTelegramWebhook($testConfig, "$scheme://{$_SERVER['HTTP_HOST']}$path/telegram_webhook.php");
+            $error = connectTelegramBot($testConfig);
             echo json_encode($error ? ['success' => false, 'message' => $error] : ['success' => true, 'message' => t('bot_connected')]);
             break;
 
         case 'disconnect_bot':
-            $result = telegramApi($testConfig['telegram_bot_token'], 'deleteWebhook');
-            saveSettings(['telegram_webhook_url' => '']);
-            echo json_encode(($result['ok'] ?? false)
-                ? ['success' => true, 'message' => t('bot_disconnected')]
-                : ['success' => false, 'message' => 'Telegram: ' . ($result['description'] ?? 'no response')]);
+            saveSettings(['telegram_bot_enabled' => false]);
+            echo json_encode(['success' => true, 'message' => t('bot_disconnected')]);
             break;
 
         case 'find_chat_id':
             $updates = telegramApi($testConfig['telegram_bot_token'], 'getUpdates');
-            // While the bot is connected Telegram refuses getUpdates; use the last chat the webhook saw
+            // While the bot is connected, cron reads the messages first; use the last chat it saw
             $lastChat = readJson(BOT_LAST_CHAT_FILE, null);
-            if (!($updates['ok'] ?? false) && $lastChat) {
+            if ((!($updates['ok'] ?? false) || !$updates['result']) && $lastChat) {
                 echo json_encode(['success' => true, 'chat_id' => $lastChat['id'], 'name' => $lastChat['name']]);
                 break;
             }
@@ -282,12 +277,12 @@ $checked = fn($key) => !empty($config[$key]) ? 'checked' : '';
                 <div class="bot-connect">
                     <h3><i class="fas fa-robot"></i> <?= e(t('bot_add_title')) ?></h3>
                     <p class="hint"><?= e(t('bot_add_hint')) ?></p>
-                    <p class="bot-status <?= $config['telegram_webhook_url'] ? 'on' : '' ?>" id="botStatus">
-                        <i class="fas fa-circle"></i> <?= e(t($config['telegram_webhook_url'] ? 'bot_status_on' : 'bot_status_off')) ?>
+                    <p class="bot-status <?= $config['telegram_bot_enabled'] ? 'on' : '' ?>" id="botStatus">
+                        <i class="fas fa-circle"></i> <?= e(t($config['telegram_bot_enabled'] ? 'bot_status_on' : 'bot_status_off')) ?>
                     </p>
                     <div class="settings-actions">
-                        <button type="button" class="btn-ghost" data-bot="connect_bot"><i class="fas fa-plug"></i> <?= e(t($config['telegram_webhook_url'] ? 'bot_reconnect' : 'bot_connect')) ?></button>
-                        <?php if ($config['telegram_webhook_url']): ?>
+                        <button type="button" class="btn-ghost" data-bot="connect_bot"><i class="fas fa-plug"></i> <?= e(t($config['telegram_bot_enabled'] ? 'bot_reconnect' : 'bot_connect')) ?></button>
+                        <?php if ($config['telegram_bot_enabled']): ?>
                             <button type="button" class="btn-ghost" data-bot="disconnect_bot"><i class="fas fa-plug-circle-xmark"></i> <?= e(t('bot_disconnect')) ?></button>
                         <?php endif; ?>
                     </div>

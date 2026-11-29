@@ -1,8 +1,9 @@
 <?php
-// Scheduled reports. Run EVERY HOUR from a cron job (hPanel → Advanced → Cron Jobs, "0 * * * *"):
+// Scheduled reports and the Telegram bot. Run EVERY MINUTE from a cron job (hPanel → Advanced → Cron Jobs, "* * * * *"):
 //   /usr/bin/php /home/<user>/domains/<site>/public_html/cron.php >> /home/<user>/expenses-tracker-cron.log 2>&1
-// It only sends at the hour chosen on the Settings page, and never twice for the same day/month.
+// Reports only go out at the hour chosen on the Settings page, and never twice for the same day/month.
 //
+// Every minute:         answers your messages to the Telegram bot (when it is connected in Settings).
 // Every day:            Telegram message with yesterday's expenses and income.
 // On the 1st of month:  email + Telegram summary of the previous month.
 // Each one can be switched off on the Settings page.
@@ -14,6 +15,7 @@
 //   --force              send again even if today's reports were already sent
 //   --monthly            send the monthly report today even if it is not the 1st
 //   --telegram-chat-id   show the chat ids that recently messaged the bot
+//   --no-bot             don't read messages to the bot this run
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit;
@@ -22,7 +24,8 @@ if (PHP_SAPI !== 'cli') {
 require __DIR__ . '/includes/bootstrap.php';
 require __DIR__ . '/includes/reports.php';
 
-$options = getopt('', ['dry-run', 'date:', 'now', 'force', 'monthly', 'telegram-chat-id']);
+$started = time();
+$options = getopt('', ['dry-run', 'date:', 'now', 'force', 'monthly', 'telegram-chat-id', 'no-bot']);
 $dryRun = isset($options['dry-run']);
 $force = isset($options['force']);
 
@@ -44,10 +47,8 @@ function logLine($message) {
     echo '[' . date('Y-m-d H:i:s') . "] $message\n";
 }
 
-// Wait for the hour chosen on the Settings page (any run after it that day also works)
-if (!isset($options['now']) && !isset($options['date']) && (int)date('G') < (int)$config['report_hour']) {
-    exit;
-}
+// Reports wait for the hour chosen on the Settings page (any run after it that day also works)
+$reportTime = isset($options['now']) || isset($options['date']) || (int)date('G') >= (int)$config['report_hour'];
 
 function deliver($label, $dryRun, callable $send, $preview) {
     if ($dryRun) {
@@ -70,7 +71,7 @@ $income = loadIncome();
 $balance = currentBalance($expenses, $income);
 
 // --- Daily Telegram report (yesterday) ---
-if (!empty($config['telegram_daily_enabled']) && ($force || ($state['daily'] ?? '') !== $today)) {
+if ($reportTime && !empty($config['telegram_daily_enabled']) && ($force || ($state['daily'] ?? '') !== $today)) {
     $yesterday = date('Y-m-d', strtotime("$today -1 day"));
     $day = buildReport($expenses, $yesterday, $yesterday, $income);
     $monthToDate = buildReport($expenses, date('Y-m-01', strtotime($yesterday)), $yesterday, $income);
@@ -84,7 +85,7 @@ if (!empty($config['telegram_daily_enabled']) && ($force || ($state['daily'] ?? 
 // --- Monthly report (previous month) on the 1st ---
 $monthKey = date('Y-m', strtotime("$today -1 month"));
 $isMonthlyDay = date('j', strtotime($today)) === '1' || isset($options['monthly']);
-if ($isMonthlyDay) {
+if ($reportTime && $isMonthlyDay) {
     $from = "$monthKey-01";
     $to = date('Y-m-t', strtotime($from));
     $month = buildReport($expenses, $from, $to, $income);
@@ -115,4 +116,10 @@ if ($isMonthlyDay) {
 
 if (!$dryRun) {
     writeJson($stateFile, $state);
+}
+
+// --- Telegram bot: answer messages for the rest of this minute ---
+if (!$dryRun && !isset($options['no-bot']) && !empty($config['telegram_bot_enabled'])) {
+    require __DIR__ . '/includes/bot.php';
+    pollTelegram(57 - (time() - $started));
 }
